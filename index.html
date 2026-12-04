@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Expense & Study Tracker</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f6f9;
+      margin: 0;
+      padding: 20px;
+      color: #222;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 25px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      text-align: center;
+      margin-top: 0;
+      color: #1f3a52;
+    }
+    .summary {
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+      background: #eef5fc;
+      padding: 15px 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #16426b;
+      flex-wrap: wrap;
+    }
+    .form-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    input, select, button {
+      padding: 10px 12px;
+      font-size: 14px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+    input[type="text"] {
+      flex: 2;
+      min-width: 180px;
+    }
+    select {
+      flex: 1;
+      min-width: 140px;
+      background: #fff;
+    }
+    input[type="number"] {
+      flex: 1;
+      min-width: 130px;
+    }
+    button {
+      background-color: #1f6feb;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #1858bd;
+    }
+    .btn-edit {
+      background-color: #e69500;
+      margin-right: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .btn-edit:hover {
+      background-color: #c78000;
+    }
+    .btn-delete {
+      background-color: #d93829;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .btn-delete:hover {
+      background-color: #b32b1e;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    th {
+      background-color: #f9fafb;
+      color: #374151;
+    }
+    .empty-msg {
+      text-align: center;
+      color: #6b7280;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Campus Expense &amp; Study Tracker</h1>
+
+    <div class="summary">
+      <div>Total Spent: ₹<span id="totalAmount">0</span></div>
+      <div>Total Entries: <span id="totalEntries">0</span></div>
+    </div>
+
+    <div class="form-row">
+      <input type="text" id="titleInput" placeholder="Enter expense or study task (e.g., Lunch, C Lab)" />
+      <select id="categoryInput">
+        <option value="Food">Food</option>
+        <option value="Travel">Travel</option>
+        <option value="Study / Books">Study / Books</option>
+        <option value="Personal">Personal</option>
+      </select>
+      <input type="number" id="amountInput" min="0" placeholder="Amount (₹)" />
+      <button id="submitBtn" onclick="handleSave()">Add Entry</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Amount (₹)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "campus_expense_study_entries_v1";
+    let entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    let editIndex = -1;
+
+    function saveToStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("tableBody");
+      const totalAmountEl = document.getElementById("totalAmount");
+      const totalEntriesEl = document.getElementById("totalEntries");
+
+      tbody.innerHTML = "";
+      let totalAmount = 0;
+
+      if (entries.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-msg">No entries added yet. Add an expense or study task above.</td></tr>`;
+      } else {
+        entries.forEach((entry, index) => {
+          const amt = Number(entry.amount) || 0;
+          totalAmount += amt;
+
+          const row = document.createElement("tr");
+          row.innerHTML = `
+            <td>${escapeHtml(entry.title)}</td>
+            <td>${escapeHtml(entry.category)}</td>
+            <td>₹${amt}</td>
+            <td>
+              <button class="btn-edit" onclick="startEdit(${index})">Edit</button>
+              <button class="btn-delete" onclick="deleteEntry(${index})">Delete</button>
+            </td>
+          `;
+          tbody.appendChild(row);
+        });
+      }
+
+      totalAmountEl.textContent = totalAmount;
+      totalEntriesEl.textContent = entries.length;
+      saveToStorage();
+    }
+
+    function handleSave() {
+      const titleInput = document.getElementById("titleInput");
+      const categoryInput = document.getElementById("categoryInput");
+      const amountInput = document.getElementById("amountInput");
+      const submitBtn = document.getElementById("submitBtn");
+
+      const title = titleInput.value.trim();
+      const category = categoryInput.value;
+      const amount = amountInput.value === "" ? 0 : Math.max(0, Number(amountInput.value));
+
+      if (!title) {
+        alert("Please enter a title.");
+        titleInput.focus();
+        return;
+      }
+
+      const item = { title, category, amount };
+
+      if (editIndex === -1) {
+        entries.push(item);
+      } else {
+        entries[editIndex] = item;
+        editIndex = -1;
+        submitBtn.textContent = "Add Entry";
+      }
+
+      titleInput.value = "";
+      amountInput.value = "";
+      renderTable();
+    }
+
+    function startEdit(index) {
+      const item = entries[index];
+      document.getElementById("titleInput").value = item.title;
+      document.getElementById("categoryInput").value = item.category;
+      document.getElementById("amountInput").value = item.amount;
+      document.getElementById("submitBtn").textContent = "Update Entry";
+      editIndex = index;
+    }
+
+    function deleteEntry(index) {
+      entries.splice(index, 1);
+      if (editIndex === index) {
+        editIndex = -1;
+        document.getElementById("submitBtn").textContent = "Add Entry";
+        document.getElementById("titleInput").value = "";
+        document.getElementById("amountInput").value = "";
+      }
+      renderTable();
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>
